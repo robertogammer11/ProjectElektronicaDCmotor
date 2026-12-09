@@ -1,0 +1,1268 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DC-Motor Cruisecontrol Dashboard — Arduino Uno R3</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success: #16a34a;
+      --success-bg: #dcfce7;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --danger-bg: #fee2e2;
+      --warning: #d97706;
+      --warning-bg: #fef3c7;
+      --info-bg: #eff6ff;
+      --radius: 14px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Header & Verbindingsbalk */
+    header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 24px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .title-group h1 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .title-group p {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+
+    .conn-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    .badge .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+    }
+
+    .badge.disconnected {
+      background: var(--danger-bg);
+      color: var(--danger);
+    }
+    .badge.disconnected .dot { background: var(--danger); }
+
+    .badge.connected {
+      background: var(--success-bg);
+      color: var(--success);
+    }
+    .badge.connected .dot { background: var(--success); }
+
+    .badge.connecting {
+      background: var(--warning-bg);
+      color: var(--warning);
+    }
+    .badge.connecting .dot { background: var(--warning); }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s, transform 0.05s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    button:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+
+    .btn-success {
+      background: var(--success);
+      color: #fff;
+    }
+    .btn-success:hover:not(:disabled) { background: #15803d; }
+
+    .btn-danger {
+      background: var(--danger);
+      color: #fff;
+    }
+    .btn-danger:hover:not(:disabled) { background: var(--danger-hover); }
+
+    .btn-outline {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-outline:hover:not(:disabled) { background: var(--surface-alt); }
+
+    /* Waarschuwings- / Foutbanner */
+    .alert {
+      padding: 14px 18px;
+      border-radius: 12px;
+      font-size: 0.92rem;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      border: 1px solid transparent;
+    }
+
+    .alert.hidden { display: none; }
+
+    .alert.error {
+      background: var(--danger-bg);
+      color: #991b1b;
+      border-color: #fecaca;
+    }
+
+    .alert.warning {
+      background: var(--warning-bg);
+      color: #92400e;
+      border-color: #fde68a;
+    }
+
+    /* Hoofdgrid */
+    .grid-main {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 900px) {
+      .grid-main {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .card-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .card-subtitle {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    /* Toerenteller Gauge */
+    .gauge-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 0;
+    }
+
+    svg.gauge {
+      width: 100%;
+      max-width: 310px;
+      height: auto;
+      overflow: visible;
+    }
+
+    .gauge-value {
+      font-size: 2.35rem;
+      font-weight: 800;
+      fill: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .gauge-unit {
+      font-size: 0.9rem;
+      font-weight: 600;
+      fill: var(--text-muted);
+    }
+
+    /* Metrische tegels onder meter */
+    .metrics-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    @media (max-width: 520px) {
+      .metrics-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .metric-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .metric-label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .metric-val {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric-sub {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Regeling & Bediening */
+    .status-banner {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .status-text {
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .control-group label {
+      font-size: 0.9rem;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    input[type="number"] {
+      width: 130px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      background: var(--surface);
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--primary);
+      height: 6px;
+      cursor: pointer;
+    }
+
+    .action-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .action-buttons .full-span {
+      grid-column: span 2;
+    }
+
+    @media (max-width: 520px) {
+      .action-buttons {
+        grid-template-columns: 1fr;
+      }
+      .action-buttons .full-span {
+        grid-column: span 1;
+      }
+    }
+
+    /* Info-blok over PWM & niet-ondersteunde functies */
+    .note-box {
+      background: var(--info-bg);
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 0.84rem;
+      color: #1e3a8a;
+    }
+
+    .note-box strong {
+      display: block;
+      margin-bottom: 3px;
+    }
+
+    /* PI-tuning optioneel inklapbaar */
+    details {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      background: var(--surface-alt);
+    }
+
+    summary {
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text);
+    }
+
+    .pid-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    @media (max-width: 600px) {
+      .pid-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .pid-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .pid-item span {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .pid-item .mini-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .pid-item input {
+      width: 100%;
+      padding: 7px 8px;
+      font-size: 0.88rem;
+    }
+
+    .pid-item button {
+      padding: 7px 10px;
+      font-size: 0.82rem;
+    }
+
+    /* Grafiek */
+    .chart-container {
+      position: relative;
+      width: 100%;
+      height: 270px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    canvas#rpmChart {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-swatch {
+      width: 14px;
+      height: 4px;
+      border-radius: 2px;
+    }
+
+    /* Seriële monitor log */
+    .log-box {
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.8rem;
+      padding: 12px;
+      border-radius: 10px;
+      height: 130px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Bovenbalk -->
+    <header>
+      <div class="title-group">
+        <h1>DC-Motor Cruisecontrol Dashboard</h1>
+        <p>Arduino Uno R3 &bull; Web Serial (115200 baud) &bull; Bereik 0 – 4000 RPM</p>
+      </div>
+      <div class="conn-controls">
+        <span id="connBadge" class="badge disconnected">
+          <span class="dot"></span>
+          <span id="connStatusText">Niet verbonden</span>
+        </span>
+        <button id="btnConnect" class="btn-primary">Verbinden via USB</button>
+        <button id="btnDisconnect" class="btn-outline" disabled>Verbinding verbreken</button>
+      </div>
+    </header>
+
+    <!-- Browser- en foutmeldingen -->
+    <div id="browserAlert" class="alert warning hidden">
+      <div>
+        <strong>Web Serial API niet beschikbaar in deze browser.</strong>
+        Open dit bestand lokaal in een recente versie van <strong>Google Chrome</strong> of <strong>Microsoft Edge</strong> op een desktop/laptop om via USB te verbinden.
+      </div>
+    </div>
+
+    <div id="errorAlert" class="alert error hidden">
+      <div>
+        <strong>Foutmelding:</strong> <span id="errorText"></span>
+      </div>
+      <button id="btnClearError" class="btn-outline" style="padding: 5px 10px; font-size: 0.8rem;">Melding sluiten</button>
+    </div>
+
+    <!-- Hoofdpaneel -->
+    <div class="grid-main">
+      <!-- Linker kaart: Toerenteller & Live Meetwaarden -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Actuele Toerenteller</div>
+            <div class="card-subtitle">Live gegevens van Arduino (schuivend venster 3000 ms, stappen van 10 RPM)</div>
+          </div>
+        </div>
+
+        <div class="gauge-wrapper">
+          <svg class="gauge" viewBox="0 0 300 185" aria-label="Toerenteller in RPM">
+            <!-- Achtergrondboog (180 graden: van x=30,y=155 naar x=270,y=155, straal=120) -->
+            <path d="M 30 155 A 120 120 0 0 1 270 155" fill="none" stroke="#e2e8f0" stroke-width="20" stroke-linecap="round" />
+            <!-- Doel-markering boog -->
+            <path id="gaugeTargetArc" d="M 30 155 A 120 120 0 0 1 30 155" fill="none" stroke="#93c5fd" stroke-width="20" stroke-linecap="round" opacity="0.65" />
+            <!-- Actuele waarde boog -->
+            <path id="gaugeValueArc" d="M 30 155 A 120 120 0 0 1 30 155" fill="none" stroke="#2563eb" stroke-width="20" stroke-linecap="round" />
+            <!-- Schaalverdeling tekst -->
+            <text x="24" y="176" font-size="11" fill="#64748b" font-weight="600">0</text>
+            <text x="136" y="24" font-size="11" fill="#64748b" font-weight="600">2000</text>
+            <text x="252" y="176" font-size="11" fill="#64748b" font-weight="600">4000</text>
+            <!-- Centrale waarde -->
+            <text id="gaugeRpmText" x="150" y="128" text-anchor="middle" class="gauge-value">Onbekend</text>
+            <text x="150" y="152" text-anchor="middle" class="gauge-unit">RPM (gemeten)</text>
+          </svg>
+        </div>
+
+        <div class="metrics-row">
+          <div class="metric-box">
+            <div class="metric-label">Actief Doel (Arduino)</div>
+            <div id="valDoel" class="metric-val">Onbekend</div>
+            <div class="metric-sub">Soft-start verloop</div>
+          </div>
+
+          <div class="metric-box">
+            <div class="metric-label">Regelfout (e)</div>
+            <div id="valError" class="metric-val">Onbekend</div>
+            <div class="metric-sub">Berekend: Doel &minus; Gemeten</div>
+          </div>
+
+          <div class="metric-box">
+            <div class="metric-label">Motorvermogen (PWM)</div>
+            <div id="valPwm" class="metric-val">Onbekend</div>
+            <div id="valPwmSub" class="metric-sub">0–255 (geïnverteerd op D9)</div>
+          </div>
+        </div>
+
+        <div class="note-box">
+          <strong>Toelichting omgekeerde PWM-sturing (pin D9):</strong>
+          In de Arduino-code is pin D9 geïnverteerd geschakeld (<code>255 - pwmUitgang</code>) vanwege de EL827 optocoupler en MOSFET. De Arduino verstuurt de interne regelwaarde <code>PWM</code> (0 = motor uit, 255 = vol vermogen). Het getoonde percentage (<code>PWM / 255 &times; 100%</code>) geeft dus het <strong>werkelijke motorvermogen</strong> weer (0% = uit, 100% = vol gas).
+        </div>
+      </section>
+
+      <!-- Rechter kaart: Bediening & Regeling -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Toerental &amp; Regeling</div>
+            <div class="card-subtitle">Stuurt alleen opdrachten die de Arduino-code ondersteunt</div>
+          </div>
+        </div>
+
+        <div class="status-banner">
+          <div>
+            <div class="card-subtitle">Status van de regeling</div>
+            <div id="regelingStatus" class="status-text">Onbekend (niet verbonden)</div>
+          </div>
+          <span id="lastUpdateText" class="card-subtitle">Geen data</span>
+        </div>
+
+        <div class="control-group">
+          <label for="rpmInput">
+            <span>Gewenst toerental (0 – 4000 RPM)</span>
+            <span id="sliderLabel">1500 RPM</span>
+          </label>
+          <div class="input-row">
+            <input type="number" id="rpmInput" min="0" max="4000" step="10" value="1500" />
+            <input type="range" id="rpmSlider" min="0" max="4000" step="10" value="1500" />
+          </div>
+        </div>
+
+        <div class="action-buttons">
+          <button id="btnSendRpm" class="btn-primary full-span" disabled>
+            Verstuur gewenst toerental
+          </button>
+          <button id="btnStart" class="btn-success" disabled>
+            Start regeling (stuur doel)
+          </button>
+          <button id="btnStop" class="btn-danger" disabled>
+            Stop motor (stuur 0)
+          </button>
+          <button id="btnResetError" class="btn-outline full-span" disabled title="Niet ondersteund door de huidige Arduino-firmware">
+            Fout herstellen op Arduino (niet ondersteund)
+          </button>
+        </div>
+
+        <div class="note-box">
+          <strong>Ondersteuning van knoppen in huidige Arduino-code:</strong>
+          &bull; <strong>Start / Versturen:</strong> Stuurt het gekozen getal (bijv. <code>1500\n</code>). Bij verbinden blijft de motor altijd veilig op 0 staan.<br/>
+          &bull; <strong>Stop:</strong> Stuurt <code>0\n</code>, waardoor de Arduino <code>ingesteldDoelRPM = 0</code>, <code>integraal = 0</code> en <code>PWM = 0</code> zet.<br/>
+          &bull; <strong>Fout herstellen:</strong> De huidige Arduino-code kent geen aparte reset- of foutopdracht (alleen getallen en <code>p</code>/<code>i</code>/<code>d</code>) en meldt geen hardwarefouten terug.
+        </div>
+
+        <!-- Live PI-parameters (wel ondersteund in Arduino-code!) -->
+        <details>
+          <summary>Geavanceerd: PI-parameters live aanpassen (ondersteund via p / i / d)</summary>
+          <div class="pid-grid">
+            <div class="pid-item">
+              <span>Kp (standaard 0.012)</span>
+              <div class="mini-row">
+                <input type="number" id="inputKp" step="0.001" value="0.012" />
+                <button id="btnSendKp" class="btn-outline" disabled>Stuur</button>
+              </div>
+            </div>
+            <div class="pid-item">
+              <span>Ki (standaard 0.020)</span>
+              <div class="mini-row">
+                <input type="number" id="inputKi" step="0.001" value="0.020" />
+                <button id="btnSendKi" class="btn-outline" disabled>Stuur</button>
+              </div>
+            </div>
+            <div class="pid-item">
+              <span>Kd (standaard 0.000)</span>
+              <div class="mini-row">
+                <input type="number" id="inputKd" step="0.001" value="0.000" />
+                <button id="btnSendKd" class="btn-outline" disabled>Stuur</button>
+              </div>
+            </div>
+          </div>
+        </details>
+      </section>
+    </div>
+
+    <!-- Grafiek kaart -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Toerentalverloop in de tijd</div>
+          <div class="card-subtitle">Alleen echte meetwaarden van de Arduino (laatste 30 seconden)</div>
+        </div>
+        <div class="legend">
+          <span class="legend-item"><span class="legend-swatch" style="background:#2563eb;"></span>Gemeten RPM</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#16a34a;"></span>Doel RPM (actief)</span>
+        </div>
+      </div>
+      <div class="chart-container">
+        <canvas id="rpmChart"></canvas>
+      </div>
+    </section>
+
+    <!-- Seriële communicatielog -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Seriële Communicatie (Arduino &harr; Webapp)</div>
+          <div class="card-subtitle">Ruwe regels ontvangen en verzonden op 115200 baud</div>
+        </div>
+        <button id="btnClearLog" class="btn-outline" style="padding: 6px 12px; font-size: 0.82rem;">Log wissen</button>
+      </div>
+      <div id="serialLog" class="log-box">Nog geen verbinding gemaakt...</div>
+    </section>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURATIE AFGESTEMD OP DE ARDUINO UNO R3 CODE
+    // - Baudrate: 115200 (Serial.begin(115200))
+    // - Max RPM: 4000 (const float maxRPM = 4000.0)
+    // - Uitvoerformaat Arduino: "Doel:2000 Gemeten:1990 PWM:42\r\n"
+    // - Invoerformaat Arduino: "<getal>\n" (0 - 4000), "p<getal>\n", "i<getal>\n", "d<getal>\n"
+    // =========================================================================
+    const BAUD_RATE = 115200;
+    const MAX_RPM = 4000;
+    const DATA_TIMEOUT_MS = 1500; // Als > 1.5s geen nieuwe regel binnenkomt, markeer data als verouderd
+    const CHART_WINDOW_MS = 30000; // Toon laatste 30 seconden
+
+    // Web Serial state
+    let port = null;
+    let reader = null;
+    let writer = null;
+    let readableStreamClosed = null;
+    let writableStreamClosed = null;
+    let isConnected = false;
+    let keepReading = false;
+    let rxBuffer = ""; // Buffer voor gefragmenteerde of gecombineerde seriële pakketten
+
+    // Meetwaarden state (null = onbekend / niet actueel)
+    let currentDoel = null;
+    let currentGemeten = null;
+    let currentPwm = null;
+    let lastDataTimestamp = 0;
+
+    // Grafiekgeschiedenis: { t: timestamp, doel: number|null, gemeten: number|null }
+    let history = [];
+
+    // DOM elementen
+    const connBadge = document.getElementById("connBadge");
+    const connStatusText = document.getElementById("connStatusText");
+    const btnConnect = document.getElementById("btnConnect");
+    const btnDisconnect = document.getElementById("btnDisconnect");
+    const browserAlert = document.getElementById("browserAlert");
+    const errorAlert = document.getElementById("errorAlert");
+    const errorText = document.getElementById("errorText");
+    const btnClearError = document.getElementById("btnClearError");
+
+    const gaugeRpmText = document.getElementById("gaugeRpmText");
+    const gaugeValueArc = document.getElementById("gaugeValueArc");
+    const gaugeTargetArc = document.getElementById("gaugeTargetArc");
+
+    const valDoel = document.getElementById("valDoel");
+    const valError = document.getElementById("valError");
+    const valPwm = document.getElementById("valPwm");
+    const valPwmSub = document.getElementById("valPwmSub");
+
+    const regelingStatus = document.getElementById("regelingStatus");
+    const lastUpdateText = document.getElementById("lastUpdateText");
+
+    const rpmInput = document.getElementById("rpmInput");
+    const rpmSlider = document.getElementById("rpmSlider");
+    const sliderLabel = document.getElementById("sliderLabel");
+
+    const btnSendRpm = document.getElementById("btnSendRpm");
+    const btnStart = document.getElementById("btnStart");
+    const btnStop = document.getElementById("btnStop");
+    const btnResetError = document.getElementById("btnResetError");
+
+    const inputKp = document.getElementById("inputKp");
+    const inputKi = document.getElementById("inputKi");
+    const inputKd = document.getElementById("inputKd");
+    const btnSendKp = document.getElementById("btnSendKp");
+    const btnSendKi = document.getElementById("btnSendKi");
+    const btnSendKd = document.getElementById("btnSendKd");
+
+    const serialLog = document.getElementById("serialLog");
+    const btnClearLog = document.getElementById("btnClearLog");
+    const canvas = document.getElementById("rpmChart");
+    const ctx = canvas.getContext("2d");
+
+    // Controleer ondersteuning van Web Serial API bij laden
+    if (!("serial" in navigator)) {
+      browserAlert.classList.remove("hidden");
+      btnConnect.disabled = true;
+    }
+
+    function showError(msg) {
+      errorText.textContent = msg;
+      errorAlert.classList.remove("hidden");
+    }
+
+    function hideError() {
+      errorAlert.classList.add("hidden");
+      errorText.textContent = "";
+    }
+
+    btnClearError.addEventListener("click", hideError);
+
+    function appendLog(prefix, text) {
+      const time = new Date().toLocaleTimeString("nl-NL", { hour12: false });
+      const line = `[${time}] ${prefix} ${text}\n`;
+      if (serialLog.textContent === "Nog geen verbinding gemaakt...") {
+        serialLog.textContent = "";
+      }
+      serialLog.textContent += line;
+      // Beperk loggrootte tot laatste ~8000 tekens
+      if (serialLog.textContent.length > 8000) {
+        serialLog.textContent = serialLog.textContent.slice(-6000);
+      }
+      serialLog.scrollTop = serialLog.scrollHeight;
+    }
+
+    btnClearLog.addEventListener("click", () => {
+      serialLog.textContent = "";
+    });
+
+    // Synchroniseer invoerveld en schuifregelaar
+    function syncRpmInputs(val) {
+      let num = Number(val);
+      if (Number.isNaN(num)) num = 0;
+      num = Math.max(0, Math.min(MAX_RPM, Math.round(num)));
+      rpmInput.value = num;
+      rpmSlider.value = num;
+      sliderLabel.textContent = `${num} RPM`;
+    }
+
+    rpmSlider.addEventListener("input", (e) => syncRpmInputs(e.target.value));
+    rpmInput.addEventListener("input", (e) => {
+      const val = e.target.value;
+      if (val !== "") {
+        const clamped = Math.max(0, Math.min(MAX_RPM, Number(val)));
+        rpmSlider.value = clamped;
+        sliderLabel.textContent = `${Math.round(clamped)} RPM`;
+      }
+    });
+    rpmInput.addEventListener("change", (e) => syncRpmInputs(e.target.value));
+
+    // Hulpfunctie om SVG-boog voor de toerenteller te tekenen
+    function describeArc(cx, cy, r, fraction) {
+      const clamped = Math.max(0, Math.min(1, fraction));
+      if (clamped <= 0.0001) {
+        return `M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx - r} ${cy}`;
+      }
+      const angle = Math.PI * (1 - clamped); // van PI (links) naar 0 (rechts)
+      const endX = cx + r * Math.cos(angle);
+      const endY = cy - r * Math.sin(angle);
+      return `M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${endX.toFixed(1)} ${endY.toFixed(1)}`;
+    }
+
+    // Zet alle live waarden terug naar "Onbekend" (bij geen verbinding of wegvallende data)
+    function resetLiveTelemetry(reasonText) {
+      currentDoel = null;
+      currentGemeten = null;
+      currentPwm = null;
+
+      gaugeRpmText.textContent = "Onbekend";
+      gaugeValueArc.setAttribute("d", describeArc(150, 155, 120, 0));
+      gaugeTargetArc.setAttribute("d", describeArc(150, 155, 120, 0));
+
+      valDoel.textContent = "Onbekend";
+      valError.textContent = "Onbekend";
+      valPwm.textContent = "Onbekend";
+      valPwmSub.textContent = "0–255 (geïnverteerd op D9)";
+
+      regelingStatus.textContent = reasonText;
+      lastUpdateText.textContent = "Geen actuele meting";
+    }
+
+    // Werk UI bij met geldige, actuele Arduino-metingen
+    function updateTelemetryUI() {
+      if (currentGemeten === null || currentDoel === null || currentPwm === null) {
+        return;
+      }
+
+      gaugeRpmText.textContent = `${Math.round(currentGemeten)}`;
+      gaugeValueArc.setAttribute("d", describeArc(150, 155, 120, currentGemeten / MAX_RPM));
+      gaugeTargetArc.setAttribute("d", describeArc(150, 155, 120, currentDoel / MAX_RPM));
+
+      valDoel.textContent = `${Math.round(currentDoel)} RPM`;
+
+      // Regelfout exact zoals berekend in de Arduino PI-lus: fout = huidigDoelRPM - gemetenRPM
+      const regelfout = Math.round(currentDoel - currentGemeten);
+      const sign = regelfout > 0 ? "+" : "";
+      valError.textContent = `${sign}${regelfout} RPM`;
+
+      // PWM: Arduino print pwmUitgang (0..255), waarbij 0 = uit en 255 = vol aan
+      // (daarna doet de Arduino zelf analogWrite(pwmPin, 255 - pwmUitgang))
+      const pwmPct = ((currentPwm / 255) * 100).toFixed(1);
+      valPwm.textContent = `${pwmPct}%`;
+      valPwmSub.textContent = `Waarde ${currentPwm} / 255 (D9: ${255 - currentPwm})`;
+
+      if (currentDoel === 0 && currentPwm === 0) {
+        regelingStatus.textContent = "Gestopt (doel = 0 RPM, motor uit)";
+      } else if (currentDoel > 0) {
+        regelingStatus.textContent = `Actief — PI-regeling draait (doel ${Math.round(currentDoel)} RPM)`;
+      } else {
+        regelingStatus.textContent = "Stand-by (doel = 0 RPM)";
+      }
+
+      const nowStr = new Date().toLocaleTimeString("nl-NL", { hour12: false });
+      lastUpdateText.textContent = `Laatste update: ${nowStr}`;
+    }
+
+    function setConnectionState(state) {
+      connBadge.classList.remove("connected", "disconnected", "connecting");
+      if (state === "connected") {
+        isConnected = true;
+        connBadge.classList.add("connected");
+        connStatusText.textContent = "Verbonden (115200 baud)";
+        btnConnect.disabled = true;
+        btnDisconnect.disabled = false;
+        btnSendRpm.disabled = false;
+        btnStart.disabled = false;
+        btnStop.disabled = false;
+        btnSendKp.disabled = false;
+        btnSendKi.disabled = false;
+        btnSendKd.disabled = false;
+        // btnResetError blijft disabled omdat Arduino geen fout-resetcommando heeft
+      } else if (state === "connecting") {
+        isConnected = false;
+        connBadge.classList.add("connecting");
+        connStatusText.textContent = "Verbinden...";
+        btnConnect.disabled = true;
+        btnDisconnect.disabled = true;
+      } else {
+        isConnected = false;
+        connBadge.classList.add("disconnected");
+        connStatusText.textContent = "Niet verbonden";
+        btnConnect.disabled = !("serial" in navigator);
+        btnDisconnect.disabled = true;
+        btnSendRpm.disabled = true;
+        btnStart.disabled = true;
+        btnStop.disabled = true;
+        btnSendKp.disabled = true;
+        btnSendKi.disabled = true;
+        btnSendKd.disabled = true;
+        resetLiveTelemetry("Onbekend (niet verbonden)");
+      }
+    }
+
+    // Verwerk één volledige regel van de Arduino
+    // Verwacht telemetrieformaat uit Arduino-code:
+    // Serial.print("Doel:"); Serial.print(huidigDoelRPM, 0);
+    // Serial.print(" Gemeten:"); Serial.print(gemetenRPM, 0);
+    // Serial.print(" PWM:"); Serial.println(pwmUitgang);
+    function parseArduinoLine(rawLine) {
+      const line = rawLine.trim();
+      if (!line) return;
+
+      appendLog("RX <-", line);
+
+      const match = line.match(/Doel:\s*(-?\d+(?:\.\d+)?)\s+Gemeten:\s*(-?\d+(?:\.\d+)?)\s+PWM:\s*(\d+)/i);
+      if (match) {
+        const parsedDoel = parseFloat(match[1]);
+        const parsedGemeten = parseFloat(match[2]);
+        const parsedPwm = parseInt(match[3], 10);
+
+        if (!Number.isNaN(parsedDoel) && !Number.isNaN(parsedGemeten) && !Number.isNaN(parsedPwm)) {
+          currentDoel = parsedDoel;
+          currentGemeten = parsedGemeten;
+          currentPwm = parsedPwm;
+          lastDataTimestamp = Date.now();
+
+          history.push({
+            t: lastDataTimestamp,
+            doel: currentDoel,
+            gemeten: currentGemeten
+          });
+
+          // Verwijder datapunten ouder dan grafiekvenster
+          const cutoff = lastDataTimestamp - CHART_WINDOW_MS;
+          while (history.length > 0 && history[0].t < cutoff) {
+            history.shift();
+          }
+
+          updateTelemetryUI();
+        }
+      }
+    }
+
+    // Leeslus die overweg kan met gefragmenteerde chunks en meerdere regels tegelijk
+    async function readLoop() {
+      while (port && port.readable && keepReading) {
+        try {
+          const { value, done } = await reader.read();
+          if (done) {
+            break;
+          }
+          if (value) {
+            rxBuffer += value;
+            // Splits op \n (ondersteunt zowel \r\n als \n)
+            let newlineIndex;
+            while ((newlineIndex = rxBuffer.indexOf("\n")) !== -1) {
+              const completeLine = rxBuffer.slice(0, newlineIndex);
+              rxBuffer = rxBuffer.slice(newlineIndex + 1);
+              parseArduinoLine(completeLine);
+            }
+            // Voorkom geheugenopbouw bij onverwachte data zonder regeleinde
+            if (rxBuffer.length > 2048) {
+              rxBuffer = rxBuffer.slice(-512);
+            }
+          }
+        } catch (err) {
+          if (keepReading) {
+            showError(`Seriële verbinding onderbroken: ${err.message}`);
+            await disconnectSerial(true);
+          }
+          break;
+        }
+      }
+    }
+
+    // Verstuur opdracht naar de Arduino (altijd afgesloten met \n)
+    async function sendCommand(cmdString) {
+      if (!isConnected || !writer) {
+        showError("Kan opdracht niet versturen: er is geen actieve USB-verbinding.");
+        return;
+      }
+      try {
+        await writer.write(cmdString + "\n");
+        appendLog("TX ->", cmdString);
+      } catch (err) {
+        showError(`Fout bij verzenden naar Arduino: ${err.message}`);
+        await disconnectSerial(true);
+      }
+    }
+
+    // Verbinden met Arduino via Web Serial API (gebruiker kiest zelf COM-poort)
+    async function connectSerial() {
+      hideError();
+      if (!("serial" in navigator)) {
+        browserAlert.classList.remove("hidden");
+        return;
+      }
+
+      try {
+        setConnectionState("connecting");
+        port = await navigator.serial.requestPort();
+        await port.open({ baudRate: BAUD_RATE });
+
+        // Reset oude waarden en buffer; stuur GEEN startcommando (motor blijft veilig uit)
+        rxBuffer = "";
+        history = [];
+        resetLiveTelemetry("Verbonden — wachten op eerste meting van Arduino...");
+
+        const textDecoder = new TextDecoderStream();
+        readableStreamClosed = port.readable.pipeTo(textDecoder.writable);
+        reader = textDecoder.readable.getReader();
+
+        const textEncoder = new TextEncoderStream();
+        writableStreamClosed = textEncoder.readable.pipeTo(port.writable);
+        writer = textEncoder.writable.getWriter();
+
+        keepReading = true;
+        setConnectionState("connected");
+        appendLog("SYS", `Poort geopend op ${BAUD_RATE} baud. Motor wordt niet automatisch gestart.`);
+
+        readLoop();
+      } catch (err) {
+        setConnectionState("disconnected");
+        if (err.name !== "NotFoundError") {
+          showError(`Verbinden mislukt: ${err.message}`);
+        }
+      }
+    }
+
+    // Verbinding netjes verbreken
+    async function disconnectSerial(fromError = false) {
+      keepReading = false;
+
+      try {
+        if (reader) {
+          await reader.cancel();
+          await readableStreamClosed.catch(() => {});
+          reader = null;
+        }
+      } catch (_) {}
+
+      try {
+        if (writer) {
+          await writer.close();
+          await writableStreamClosed.catch(() => {});
+          writer = null;
+        }
+      } catch (_) {}
+
+      try {
+        if (port) {
+          await port.close();
+          port = null;
+        }
+      } catch (_) {}
+
+      rxBuffer = "";
+      // Voeg onderbreking in grafiek toe zodat oude waarden niet doorgetrokken worden
+      history.push({ t: Date.now(), doel: null, gemeten: null });
+      setConnectionState("disconnected");
+      if (!fromError) {
+        appendLog("SYS", "Verbinding verbroken door gebruiker.");
+      }
+    }
+
+    // Detecteer onverwacht loskoppelen van USB-kabel
+    if ("serial" in navigator) {
+      navigator.serial.addEventListener("disconnect", async (event) => {
+        if (port && event.target === port) {
+          showError("USB-kabel of Arduino is losgekoppeld. Oude meetwaarden zijn gewist.");
+          await disconnectSerial(true);
+        }
+      });
+    }
+
+    // Watchdog: als verbinding open is maar Arduino > 1.5s geen nieuwe meting stuurt
+    setInterval(() => {
+      if (isConnected && lastDataTimestamp > 0 && Date.now() - lastDataTimestamp > DATA_TIMEOUT_MS) {
+        if (currentGemeten !== null) {
+          history.push({ t: Date.now(), doel: null, gemeten: null });
+          resetLiveTelemetry("Verbonden — geen recente meetdata ontvangen (> 1,5 s)");
+        }
+      }
+    }, 500);
+
+    // Knop-handlers
+    btnConnect.addEventListener("click", connectSerial);
+    btnDisconnect.addEventListener("click", () => disconnectSerial(false));
+
+    function sendTargetRpm() {
+      let target = Number(rpmInput.value);
+      if (Number.isNaN(target)) {
+        showError("Voer een geldig getal in tussen 0 en 4000 RPM.");
+        return;
+      }
+      target = Math.max(0, Math.min(MAX_RPM, Math.round(target)));
+      syncRpmInputs(target);
+      hideError();
+      sendCommand(String(target));
+    }
+
+    btnSendRpm.addEventListener("click", sendTargetRpm);
+    btnStart.addEventListener("click", sendTargetRpm);
+
+    btnStop.addEventListener("click", () => {
+      hideError();
+      // Stuur 0 naar Arduino: zet ingesteldDoelRPM=0, huidigDoelRPM=0, integraal=0, PWM=0
+      sendCommand("0");
+    });
+
+    btnSendKp.addEventListener("click", () => {
+      const val = parseFloat(inputKp.value);
+      if (!Number.isNaN(val) && val >= 0) sendCommand(`p${val}`);
+    });
+
+    btnSendKi.addEventListener("click", () => {
+      const val = parseFloat(inputKi.value);
+      if (!Number.isNaN(val) && val >= 0) sendCommand(`i${val}`);
+    });
+
+    btnSendKd.addEventListener("click", () => {
+      const val = parseFloat(inputKd.value);
+      if (!Number.isNaN(val) && val >= 0) sendCommand(`d${val}`);
+    });
+
+    // =========================================================================
+    // REALTIME GRAFIEK (HTML5 CANVAS)
+    // =========================================================================
+    function renderChart() {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (canvas.width !== Math.floor(rect.width * dpr) || canvas.height !== Math.floor(rect.height * dpr)) {
+        canvas.width = Math.floor(rect.width * dpr);
+        canvas.height = Math.floor(rect.height * dpr);
+      }
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      const w = rect.width;
+      const h = rect.height;
+      const padLeft = 52;
+      const padRight = 18;
+      const padTop = 18;
+      const padBottom = 30;
+      const plotW = w - padLeft - padRight;
+      const plotH = h - padTop - padBottom;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Rasterlijnen en Y-as labels (0 tot 4000 RPM)
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.fillStyle = "#64748b";
+      ctx.font = "12px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+
+      for (let rpm = 0; rpm <= MAX_RPM; rpm += 1000) {
+        const y = padTop + plotH - (rpm / MAX_RPM) * plotH;
+        ctx.beginPath();
+        ctx.moveTo(padLeft, y);
+        ctx.lineTo(padLeft + plotW, y);
+        ctx.stroke();
+        ctx.fillText(String(rpm), padLeft - 8, y);
+      }
+
+      // X-as labels (-30s tot Nu)
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (let sec = 30; sec >= 0; sec -= 5) {
+        const x = padLeft + ((30 - sec) / 30) * plotW;
+        ctx.fillText(sec === 0 ? "Nu" : `-${sec}s`, x, padTop + plotH + 8);
+      }
+
+      const now = Date.now();
+      const startTime = now - CHART_WINDOW_MS;
+
+      // Filter oude punten op
+      while (history.length > 1 && history[1].t < startTime) {
+        history.shift();
+      }
+
+      if (history.length === 0 || !history.some(p => p.gemeten !== null)) {
+        ctx.fillStyle = "#64748b";
+        ctx.font = "600 14px -apple-system, BlinkMacSystemFont, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(
+          isConnected ? "Wachten op meetgegevens van de Arduino..." : "Niet verbonden — geen live meetgegevens beschikbaar",
+          padLeft + plotW / 2,
+          padTop + plotH / 2
+        );
+        ctx.restore();
+        requestAnimationFrame(renderChart);
+        return;
+      }
+
+      function drawSeries(key, color, lineWidth, dashed = false) {
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lineWidth;
+        ctx.lineJoin = "round";
+        if (dashed) ctx.setLineDash([6, 4]);
+
+        let penDown = false;
+        ctx.beginPath();
+        for (let i = 0; i < history.length; i++) {
+          const pt = history[i];
+          if (pt[key] === null || pt.t < startTime) {
+            penDown = false;
+            continue;
+          }
+          const x = padLeft + ((pt.t - startTime) / CHART_WINDOW_MS) * plotW;
+          const clampedVal = Math.max(0, Math.min(MAX_RPM, pt[key]));
+          const y = padTop + plotH - (clampedVal / MAX_RPM) * plotH;
+
+          if (!penDown) {
+            ctx.moveTo(x, y);
+            penDown = true;
+          } else {
+            ctx.lineTo(x, y);
+          }
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Teken eerst doel-lijn (groen gestippeld), daarna gemeten lijn (blauw)
+      drawSeries("doel", "#16a34a", 2.2, true);
+      drawSeries("gemeten", "#2563eb", 2.8, false);
+
+      ctx.restore();
+      requestAnimationFrame(renderChart);
+    }
+
+    // Start animatielus voor grafiek
+    requestAnimationFrame(renderChart);
+  </script>
+</body>
+</html>

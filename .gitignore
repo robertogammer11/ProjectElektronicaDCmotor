@@ -1,0 +1,28 @@
+# Arduino build & tijdelijke bestanden
+build/
+*.hex
+*.elf
+*.eep
+*.bin
+*.map
+*.lst
+*.sym
+*.lss
+*.d
+*.o
+*.a
+*.ino.cpp
+.arduino/
+
+# IDE & editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Besturingssysteem (Windows / macOS)
+Thumbs.db
+Desktop.ini
+desktop.ini
+.DS_Store
